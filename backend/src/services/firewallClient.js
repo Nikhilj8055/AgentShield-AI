@@ -22,7 +22,7 @@ export async function askFirewall(user, toolName, args) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.FIREWALL_API_KEY },
       body: JSON.stringify({ role, tool: toolName, args, sourceText: JSON.stringify(args) }),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return block(`Firewall unavailable (HTTP ${res.status}); blocked for safety`);
     const data = await res.json();
