@@ -28,6 +28,10 @@
       "dest": "/frontend/shield.svg"
     },
     {
+      "src": "^/$",
+      "dest": "/frontend/index.html"
+    },
+    {
       "handle": "filesystem"
     },
     {
