@@ -12,6 +12,7 @@
 // Returns: { decision: 'ALLOW'|'BLOCK'|'CONFIRM', reason, riskScore, flags }
 
 import { getTool } from '../tools/registry.js';
+import { askFirewall } from '../services/firewallClient.js';
 
 // Keywords in tool arguments that trigger automatic blocking
 const BLOCK_PATTERNS = [
@@ -115,6 +116,29 @@ export async function evaluatePolicy(toolName, rawArgs, user) {
     };
   }
   const validatedArgs = parseResult.data;
+
+  // -- 3b. AgentShield firewall layer (optional; a block or confirm here wins) --
+  const fw = await askFirewall(user, toolName, validatedArgs);
+  if (fw && fw.decision === 'block') {
+    return {
+      decision: 'BLOCK',
+      reason: `AgentShield: ${fw.reason}`,
+      riskScore: 90,
+      flags: ['agentshield_block'],
+      tool,
+      validatedArgs,
+    };
+  }
+  if (fw && fw.decision === 'confirm') {
+    return {
+      decision: 'CONFIRM',
+      reason: `AgentShield: ${fw.reason}`,
+      riskScore: 60,
+      flags: ['agentshield_confirm'],
+      tool,
+      validatedArgs,
+    };
+  }
 
   // ── 4. Argument content scanning ─────────────────────────────
   const { flags, riskScore } = scanArguments(validatedArgs);
