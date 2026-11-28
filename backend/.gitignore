@@ -6,3 +6,7 @@ node_modules/
 *.log
 dist/
 .vercel/
+# Environment variables
+.env
+.env.*
+!.env.example

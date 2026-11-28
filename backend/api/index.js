@@ -31,13 +31,29 @@ connectDB().catch((err) => {
 // ── App setup ────────────────────────────────────────────────────────────────
 const app = express();
 
+// Trust Vercel's reverse proxy so express-rate-limit and req.ip work accurately
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(helmet());
 
-// CORS — only allow requests from the configured frontend URL
+// CORS — allow configured FRONTEND_URL(s), Vercel deployment URL, and same-origin requests
+const allowedOrigins = new Set(
+  env.FRONTEND_URL.split(',').map((u) => u.trim()).filter(Boolean)
+);
+if (process.env.VERCEL_URL) {
+  allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+}
+
 app.use(
   cors({
-    origin: env.FRONTEND_URL,
+    origin(origin, callback) {
+      // Allow same-origin / server-to-server requests (no Origin header) or allowlisted origins
+      if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS policy: origin '${origin}' is not allowed`));
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
@@ -50,6 +66,17 @@ app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
 // Global rate limiter
 app.use(globalLimiter);
+
+// Ensure MongoDB connection is ready on cold starts before handling API routes
+app.use(async (req, res, next) => {
+  if (req.path === '/api/health') return next();
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/health',    healthRouter);
